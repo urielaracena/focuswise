@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>FocusWise</title>
+  <style>
+    body { font-family: Arial; padding: 20px; max-width: 600px; margin:auto; }
+    input, select, textarea { width:100%; padding:8px; margin:6px 0; }
+    button { padding:10px 16px; margin-top:10px; cursor:pointer; }
+    table { width:100%; border-collapse:collapse; margin-top:20px; }
+    td, th { border:1px solid #ddd; padding:8px; }
+  </style>
+</head>
+<body>
+
+<h1>FocusWise</h1>
+
+<h3>Start Session</h3>
+<input id="task" placeholder="Task (ex: Calculus Homework)">
+<input id="duration" type="number" value="45">
+
+<button onclick="startSession()">Start</button>
+
+<h3>End Session</h3>
+<select id="result">
+  <option value="Good">Good</option>
+  <option value="Bad">Bad</option>
+</select>
+
+<select id="reason">
+  <option value="">—</option>
+  <option>Noise</option>
+  <option>Phone</option>
+  <option>Low energy</option>
+  <option>Environment</option>
+</select>
+
+<textarea id="notes" placeholder="Notes..."></textarea>
+<button onclick="endSession()">End Session</button>
+
+<h3>History</h3>
+<table>
+  <thead><tr><th>Start</th><th>Task</th><th>Result</th></tr></thead>
+  <tbody id="hist"></tbody>
+</table>
+
+<script>
+let currentSession = null;
+
+function startSession() {
+  fetch("/api/start", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({
+      task: document.getElementById("task").value,
+      duration_min: document.getElementById("duration").value
+    })
+  }).then(r=>r.json()).then(d=>{
+    currentSession = d.session_id;
+    alert("Session started #" + currentSession);
+  });
+}
+
+function endSession() {
+  if (!currentSession) return alert("No session started");
+  fetch("/api/end", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({
+      session_id: currentSession,
+      result: document.getElementById("result").value,
+      reason: document.getElementById("reason").value,
+      notes: document.getElementById("notes").value
+    })
+  }).then(()=>{ loadHistory(); currentSession = null; alert("Saved!"); });
+}
+
+function loadHistory() {
+  fetch("/api/history").then(r=>r.json()).then(rows=>{
+    document.getElementById("hist").innerHTML =
+      rows.map(r=>`<tr><td>${r.started_at}</td><td>${r.task}</td><td>${r.result||""}</td></tr>`).join("");
+  });
+}
+loadHistory();
+</script>
+
+</body>
+</html>
